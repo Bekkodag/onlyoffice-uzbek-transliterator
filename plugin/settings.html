@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+	<meta charset="UTF-8" />
+	<title>O'zbek transliterator</title>
+	<script type="text/javascript" src="vendor/plugins.js"></script>
+	<script type="text/javascript" src="vendor/plugins-ui.js"></script>
+	<link rel="stylesheet" href="vendor/plugins.css">
+	<link rel="stylesheet" href="styles/settings.css">
+	<script type="text/javascript" src="scripts/translit.js"></script>
+	<script type="text/javascript" src="scripts/store.js"></script>
+	<script type="text/javascript" src="scripts/settings.js"></script>
+</head>
+<body>
+	<div class="uzt">
+		<nav class="tabs" role="tablist">
+			<button class="tab active" data-tab="convert" role="tab">Konvertor</button>
+			<button class="tab" data-tab="settings" role="tab">Sozlamalar</button>
+			<button class="tab" data-tab="dict" role="tab">Lug'at</button>
+			<button class="tab" data-tab="about" role="tab">Qo'llanma</button>
+		</nav>
+
+		<!-- Konvertor -->
+		<section class="panel active" data-panel="convert">
+			<label class="lbl" for="src">Matn</label>
+			<textarea id="src" class="form-control area" spellcheck="false" placeholder="Matnni shu yerga yozing yoki joylashtiring…"></textarea>
+
+			<div class="targets" role="radiogroup">
+				<label><input type="radio" name="target" value="cyr"> Kirill</label>
+				<label><input type="radio" name="target" value="lat"> Lotin</label>
+				<label><input type="radio" name="target" value="new"> Yangi alifbo</label>
+				<label><input type="radio" name="target" value="auto" checked> Avto</label>
+				<span class="detected" id="detected"></span>
+			</div>
+
+			<label class="lbl" for="dst">Natija</label>
+			<textarea id="dst" class="form-control area" spellcheck="false" readonly></textarea>
+
+			<div class="row">
+				<button id="btnSwap" class="btn-text-default">⇅ Almashtirish</button>
+				<button id="btnCopy" class="btn-text-default">Nusxa olish</button>
+				<button id="btnInsert" class="btn-text-default primary">Hujjatga qo'yish</button>
+				<span class="status" id="status"></span>
+			</div>
+		</section>
+
+		<!-- Sozlamalar -->
+		<section class="panel" data-panel="settings">
+			<h3>Tezkor tugmalar</h3>
+			<label class="check"><input type="checkbox" id="hotkeysEnabled"> Tezkor tugmalarni yoqish</label>
+			<p class="hint">Maydonni bosing va yangi kombinatsiyani bosing (kamida bitta: Ctrl / Alt / ⌘). Belgilangan matn bo'lmasa, kursor turgan so'z o'giriladi.</p>
+			<table class="hotkeys" id="hotkeys"></table>
+
+			<h3>Apostrof belgisi (lotin yozuvida)</h3>
+			<label class="radio"><input type="radio" name="apos" value="standard"> Standart: <b>oʻ gʻ</b> va tutuq <b>maʼno</b> (U+02BB / U+02BC)</label>
+			<label class="radio"><input type="radio" name="apos" value="ascii"> Oddiy apostrof: <b>o' g' ma'no</b></label>
+			<label class="radio"><input type="radio" name="apos" value="typographic"> Tipografik: <b>o‘ g‘ ma’no</b></label>
+			<label class="check"><input type="checkbox" id="normalize"> "Lotinga" bosilganda lotin matndagi o' g' belgilarini ham to'g'rilash</label>
+
+			<h3>Avto rejim</h3>
+			<label class="lbl" for="autoLatin">Kirill matn qaysi lotinga o'girilsin:</label>
+			<select id="autoLatin" class="form-control">
+				<option value="lat">Amaldagi lotin (oʻ, gʻ, sh, ch)</option>
+				<option value="new">Yangi alifbo (ö, ğ, ş, ç)</option>
+			</select>
+
+			<div class="row">
+				<button id="btnReset" class="btn-text-default">Standart sozlamalarga qaytarish</button>
+				<span class="status" id="status2"></span>
+			</div>
+		</section>
+
+		<!-- Lug'at -->
+		<section class="panel" data-panel="dict">
+			<h3>O'zgartirilmaydigan so'zlar</h3>
+			<p class="hint">Har qatorda bitta so'z. Bu so'zlar (katta-kichik harfdan qat'i nazar) hech qaysi yo'nalishda o'zgartirilmaydi. Masalan: brendlar, qisqartmalar.</p>
+			<textarea id="exclusions" class="form-control area small" spellcheck="false"></textarea>
+
+			<h3>Shaxsiy lug'at (lotin = kirill)</h3>
+			<p class="hint">Qoidalar bilan to'g'ri chiqmaydigan so'zlar uchun. Har qatorda: <code>lotin = kirill</code>. Qo'shimchali shakllar ham ishlaydi (masalan <code>sirk = цирк</code> → sirkda → циркда).</p>
+			<textarea id="customDict" class="form-control area small" spellcheck="false" placeholder="Masalan:&#10;sentr = центр&#10;Bekobod = Бекобод"></textarea>
+
+			<div class="row">
+				<button id="btnSaveDict" class="btn-text-default primary">Saqlash</button>
+				<span class="status" id="status3"></span>
+			</div>
+		</section>
+
+		<!-- Qo'llanma -->
+		<section class="panel about" data-panel="about">
+			<h3>Qanday ishlatiladi</h3>
+			<ol>
+				<li>Matnni belgilang (yoki kursorni so'z ichiga qo'ying).</li>
+				<li><b>O'zbekcha</b> yorlig'idagi tugmani bosing, o'ng tugma menyusidan tanlang yoki tezkor tugmani bosing.</li>
+				<li>Butun hujjat uchun tugma yonidagi ▾ menyudan "Butun hujjatni…" ni tanlang.</li>
+			</ol>
+			<p>Matn hujjatlari va taqdimotlarda shrift, qalinlik, rang va boshqa formatlash saqlanadi. Jadvallarda formulali va sonli kataklar o'zgartirilmaydi. Bekor qilish: <b>⌘Z / Ctrl+Z</b>.</p>
+
+			<h3>Qoidalar</h3>
+			<table class="rules">
+				<tr><th>Kirill</th><th>Lotin</th><th>Yangi</th><th>Izoh</th></tr>
+				<tr><td>Ў ў</td><td>Oʻ oʻ</td><td>Ö ö</td><td></td></tr>
+				<tr><td>Ғ ғ</td><td>Gʻ gʻ</td><td>Ğ ğ</td><td></td></tr>
+				<tr><td>Ш ш</td><td>Sh sh</td><td>Ş ş</td><td></td></tr>
+				<tr><td>Ч ч</td><td>Ch ch</td><td>Ç ç</td><td></td></tr>
+				<tr><td>Е е</td><td>Ye ye / E e</td><td>Ye ye / E e</td><td>so'z boshida va unlidan keyin — ye</td></tr>
+				<tr><td>Ц ц</td><td>S s / Ts ts</td><td>S s / Ts ts</td><td>unlidan keyin — ts</td></tr>
+				<tr><td>Ъ ъ</td><td>ʼ</td><td>ʼ</td><td>tutuq belgisi</td></tr>
+				<tr><td>Ь ь</td><td>—</td><td>—</td><td>tushib qoladi</td></tr>
+				<tr><td>Ё Ю Я</td><td>Yo Yu Ya</td><td>Yo Yu Ya</td><td></td></tr>
+				<tr><td>Ҳ Х Қ Ж Й</td><td>H X Q J Y</td><td>H X Q J Y</td><td></td></tr>
+			</table>
+			<p class="hint">Yangi alifbo: Oliy Majlis Senati 2026-yil sentabrda ma'qullagan qonun (28 harf + tutuq belgisi). URL, e-pochta manzillari, rim raqamlari va o'zbekcha bo'lmagan lotin so'zlar (c, w harfli: Microsoft, Windows) o'zgartirilmaydi.</p>
+			<p class="hint">UzTranslit v1.0.1</p>
+		</section>
+	</div>
+</body>
+</html>

@@ -1,0 +1,40 @@
+html, body { height: 100%; margin: 0; }
+body { font-size: 12px; overflow: hidden; }
+.uzt { display: flex; flex-direction: column; height: 100%; padding: 0 14px 12px; box-sizing: border-box; }
+
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid rgba(128,128,128,.35); margin: 0 -14px 10px; padding: 0 14px; flex: 0 0 auto; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 12px 7px; cursor: pointer; color: inherit; font: inherit; opacity: .75; }
+.tab:hover { opacity: 1; }
+.tab.active { border-bottom-color: #4a87e7; opacity: 1; font-weight: 600; }
+
+.panel { display: none; flex: 1 1 auto; overflow-y: auto; flex-direction: column; min-height: 0; }
+.panel.active { display: flex; }
+.panel h3 { font-size: 12px; margin: 12px 0 6px; font-weight: 600; }
+.panel h3:first-child { margin-top: 2px; }
+
+.lbl { display: block; margin: 4px 0; opacity: .85; }
+.area { width: 100%; box-sizing: border-box; resize: none; flex: 1 1 0; min-height: 90px; font-size: 13px; line-height: 1.45; padding: 6px 8px; font-family: inherit; }
+.area.small { flex: 0 0 auto; height: 110px; }
+select.form-control { height: 24px; padding: 0 4px; }
+
+.targets { display: flex; align-items: center; gap: 14px; margin: 8px 0 4px; }
+.targets label, .radio, .check { cursor: pointer; display: flex; align-items: center; gap: 5px; }
+.radio, .check { margin: 4px 0; }
+.detected { margin-left: auto; opacity: .7; }
+
+.row { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex: 0 0 auto; }
+.row button { padding: 0 12px; height: 24px; cursor: pointer; }
+.status { opacity: .75; }
+.hint { opacity: .7; margin: 2px 0 6px; line-height: 1.4; }
+code { font-size: 11px; }
+
+.hotkeys { border-collapse: collapse; margin: 4px 0 6px; width: auto !important; }
+.hotkeys td { padding: 3px 8px 3px 0; }
+.hotkeys input { width: 140px; height: 22px; text-align: center; cursor: pointer; font-size: 13px; }
+.hotkeys input.recording { outline: 2px solid #4a87e7; }
+.hotkeys .clear { cursor: pointer; opacity: .6; border: 0; background: none; color: inherit; font-size: 14px; }
+
+.rules { border-collapse: collapse; margin: 4px 0 8px; }
+.rules th, .rules td { border: 1px solid rgba(128,128,128,.35); padding: 3px 8px; text-align: left; }
+.about ol { margin: 4px 0 8px 18px; padding: 0; line-height: 1.6; }
+.about p { line-height: 1.45; margin: 4px 0; }

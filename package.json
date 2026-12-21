@@ -1,0 +1,15 @@
+{
+  "name": "onlyoffice-uzbek-transliterator",
+  "version": "1.0.1",
+  "private": true,
+  "description": "ONLYOFFICE plugin: Uzbek Latin ⇄ Cyrillic ⇄ new Latin alphabet (Ö Ğ Ş Ç) transliteration",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "test": "node tests/test.js",
+    "build": "bash tools/build.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bekkodag/onlyoffice-uzbek-transliterator.git"
+  }
+}

@@ -1,0 +1,58 @@
+{
+	"name": "O'zbek transliterator",
+	"nameLocale": {
+		"ru": "Узбекский транслитератор",
+		"en": "Uzbek Transliterator",
+		"uz": "O'zbek transliterator"
+	},
+	"guid": "asc.{5863D828-2D5A-43A8-930B-AA70FEDE5668}",
+	"version": "1.0.1",
+	"minVersion": "8.2.0",
+	"offered": "Bekzod (Bekkodag)",
+	"variations": [
+		{
+			"description": "O'zbek matnini lotin, kirill va yangi lotin alifbosi (ö, ğ, ş, ç) o'rtasida bir tugma bilan o'giradi. Formatlash saqlanadi.",
+			"descriptionLocale": {
+				"ru": "Транслитерация узбекского текста между латиницей, кириллицей и новым латинским алфавитом (ö, ğ, ş, ç) одной кнопкой. Форматирование сохраняется.",
+				"en": "Transliterate Uzbek text between Latin, Cyrillic and the new Latin alphabet (ö, ğ, ş, ç) in one click or with a hotkey. Formatting is preserved."
+			},
+			"url": "index.html",
+			"icons": "resources/%theme-type%(light|dark)/icon%scale%(default).%extension%(png)",
+			"isViewer": false,
+			"EditorsSupport": [
+				"word",
+				"cell",
+				"slide"
+			],
+			"type": "background",
+			"initDataType": "none",
+			"initData": "",
+			"buttons": [],
+			"events": [
+				"onContextMenuShow",
+				"onContextMenuClick",
+				"onToolbarMenuClick"
+			],
+			"store": {
+				"background": {
+					"light": "linear-gradient(90deg, #1EB53A 0%, #0099B5 100%)",
+					"dark": "linear-gradient(90deg, #1EB53A 0%, #0099B5 100%)"
+				},
+				"icons": {
+					"light": "resources/store/icons",
+					"dark": "resources/store/icons"
+				},
+				"categories": [
+					"work",
+					"specAbilities"
+				],
+				"screenshots": [
+					"resources/store/screenshots/screen_1.png",
+					"resources/store/screenshots/screen_2.png",
+					"resources/store/screenshots/screen_3.png",
+					"resources/store/screenshots/screen_4.png"
+				]
+			}
+		}
+	]
+}

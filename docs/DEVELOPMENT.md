@@ -71,6 +71,11 @@ Bu fon (`"type": "background"`) plagin: hujjat ochilganda ishga tushadi va ko'ri
   2. paragraflar bo'yicha o'giriladi;
   3. `ReplaceTextSmart(massiv, "\t", "\u000B")` — ONLYOFFICE belgi farqini o'zi hisoblab, faqat o'zgargan harflarni almashtiradi, shrift/rang/qalinlik joyida qoladi.
 - **Belgilanmagan bo'lsa:** matn hujjatida `GetCurrentWord` + `ReplaceCurrentWord`.
+- **Taqdimotda belgilanmagan bo'lsa:** taqdimot muharririda `GetCurrentWord` ishlamaydi, shuning uchun Builder API ishlatiladi (`callCommand`):
+  - `Api.GetSelection().GetType()` → `"text"` (kursor matn ichida) yoki `"shapes"` (blok tashqaridan tanlangan);
+  - `"text"`: kursor turgan paragraf matni (`GetTextRange().GetAllParagraphs()[0].GetRange()`) va kursor joyi (`GetStartPos()` farqi) olinadi, so'z chegarasi plagin ichida topiladi, `paragraph.GetRange(boshi, oxiri).Select()` bilan belgilanadi va odatdagi `GetSelectedText` → `ReplaceTextSmart` yo'li bilan almashtiriladi; keyin kursor so'z oxiriga qo'yiladi;
+  - `"shapes"`: har bir blok uchun `Api.GetByInternalId(id).GetTextRange().Select()`, keyin yana o'sha yo'l (formatlash saqlanadi).
+  - `Api.GetSelection` bo'lmagan eski versiyalarda hech narsa qilinmaydi.
 - **Butun hujjat:** `callCommand` ichida `Api.GetDocument().GetRange().Select()`, keyin yuqoridagi yo'l.
 - **Jadvallar (cell):** `callCommand` ichida belgilangan diapazon `ForEach` bilan aylanadi; formulalar (`=`), sonlar, `TRUE/FALSE`, `#xato`lar o'tkazib yuboriladi, qolganiga `SetValue`.
 - **Tezkor tugmalar:** ONLYOFFICE'da plaginlar uchun rasmiy tezkor tugma API'si yo'q. Plagin muharrirning ota oynalariga (`window.parent`, bir xil origin) `keydown` tinglovchisini *capture* bosqichida ulaydi. ONLYOFFICE Desktop 10.0 (macOS)da tekshirilgan. Veb (Document Server)da brauzer cheklovlari sababli ishlamasligi mumkin — shunda tugmalar va menyu ishlaydi.

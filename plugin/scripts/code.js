@@ -66,6 +66,31 @@
 	// ------------------------------------------------------------------
 	// Matn hujjati va taqdimot
 	// ------------------------------------------------------------------
+	// Belgilangan matnni o'giradi. Belgilash bo'lmasa false qaytaradi.
+	async function convertSelectedText(target) {
+		var text = await exec("GetSelectedText", [SELECTED_TEXT_OPTIONS]);
+		if (!text) return false;
+
+		var paragraphs = String(text).split("\n");
+		if (text.charAt(text.length - 1) === "\n")
+			paragraphs.pop();
+
+		var t = resolveTarget(target, text);
+		if (!t) return true;
+
+		var opts = engineOptions();
+		var changed = false;
+		var result = paragraphs.map(function (p) {
+			var c = T.convert(p, t, opts);
+			if (c !== p) changed = true;
+			return c;
+		});
+
+		if (changed)
+			await exec("ReplaceTextSmart", [result, "\t", NL]);
+		return true;
+	}
+
 	async function convertTextSelection(target, scope) {
 		var type = editorType();
 
@@ -77,38 +102,119 @@
 			}, false);
 		}
 
-		var text = await exec("GetSelectedText", [SELECTED_TEXT_OPTIONS]);
+		if (await convertSelectedText(target)) return;
 
-		if (!text) {
-			// Belgilash yo'q: kursor turgan so'zni o'giramiz (faqat matn hujjatida)
-			if (type !== "word") return;
-			var word = await exec("GetCurrentWord");
-			if (!word) return;
-			var t1 = resolveTarget(target, word);
-			if (!t1) return;
-			var conv = T.convert(word, t1, engineOptions());
-			if (conv !== word)
-				await exec("ReplaceCurrentWord", [conv]);
+		// Belgilash yo'q
+		if (type === "slide") {
+			await convertSlideWithoutSelection(target);
+			return;
+		}
+		if (type !== "word") return;
+
+		// Matn hujjati: kursor turgan so'zni o'giramiz
+		var word = await exec("GetCurrentWord");
+		if (!word) return;
+		var t1 = resolveTarget(target, word);
+		if (!t1) return;
+		var conv = T.convert(word, t1, engineOptions());
+		if (conv !== word)
+			await exec("ReplaceCurrentWord", [conv]);
+	}
+
+	// ------------------------------------------------------------------
+	// Taqdimot: belgilash bo'lmaganda
+	// ------------------------------------------------------------------
+	// Taqdimot muharririda GetCurrentWord/ReplaceCurrentWord ishlamaydi, shuning uchun
+	// Builder API (ONLYOFFICE 8.3+: Api.GetSelection) orqali kerakli matnni o'zimiz
+	// belgilaymiz va odatdagi «belgilangan matn» yo'li bilan (formatlashni saqlab) almashtiramiz.
+	//  - kursor matn ichida turgan bo'lsa — kursordagi so'z;
+	//  - bir yoki bir nechta shakl (matn bloki, jadval) tashqaridan tanlangan bo'lsa — ulardagi butun matn.
+	var WORD_APOS = "'\u02BB\u02BC`\u2018\u2019\u00B4\u02B9\u2032\u02BD";
+
+	function isWordChar(ch) {
+		return !!ch && /[\p{L}\p{M}\p{N}]/u.test(ch);
+	}
+
+	// matn ichidagi kursor joyiga (offset) qarab so'z chegaralarini topadi: [boshi, oxiri)
+	function wordBoundsAt(text, offset) {
+		function inWord(i) {
+			var ch = text.charAt(i);
+			if (isWordChar(ch)) return true;
+			// oʻ, gʻ va tutuq belgisi so'z ichida bo'lsa — so'zning qismi
+			return WORD_APOS.indexOf(ch) !== -1 && ch !== "" && isWordChar(text.charAt(i - 1)) && isWordChar(text.charAt(i + 1));
+		}
+		var s = Math.max(0, Math.min(offset, text.length)), e = s;
+		while (s > 0 && inWord(s - 1)) s--;
+		while (e < text.length && inWord(e)) e++;
+		return [s, e];
+	}
+
+	async function convertSlideWithoutSelection(target) {
+		var info = await command(function () {
+			if (typeof Api.GetSelection !== "function") return null;
+			var sel = Api.GetSelection();
+			if (!sel) return null;
+			var type = sel.GetType();
+			if (type === "text") {
+				var r = sel.GetTextRange();
+				var paras = r ? r.GetAllParagraphs() : null;
+				if (!paras || !paras.length) return null;
+				var pr = paras[0].GetRange();
+				return { type: "text", text: pr.GetText(), offset: r.GetStartPos() - pr.GetStartPos() };
+			}
+			if (type === "shapes") {
+				var ids = [];
+				var shapes = sel.GetShapes() || [];
+				for (var i = 0; i < shapes.length; i++) {
+					var d = shapes[i];
+					if (d && (typeof d.HasTextContent !== "function" || d.HasTextContent()))
+						ids.push(d.GetInternalId());
+				}
+				return { type: "shapes", ids: ids };
+			}
+			return { type: type };
+		}, false);
+
+		if (!info) return;
+
+		if (info.type === "text") {
+			var text = String(info.text || "").replace(/[\r\n]+$/, "");
+			var b = wordBoundsAt(text, info.offset);
+			if (b[0] === b[1]) return;
+			var word = text.slice(b[0], b[1]);
+			var t = resolveTarget(target, word);
+			if (!t) return;
+			var conv = T.convert(word, t, engineOptions());
+			if (conv === word) return;
+
+			window.Asc.scope.uzWord = b;
+			await command(function () {
+				var r = Api.GetSelection().GetTextRange();
+				var p = r.GetAllParagraphs()[0];
+				p.GetRange(Asc.scope.uzWord[0], Asc.scope.uzWord[1]).Select();
+			}, false);
+			await convertSelectedText(t);
+			// matn hujjatidagidek: belgilashni olib, kursorni so'z oxiriga qo'yamiz
+			window.Asc.scope.uzCaret = b[0] + conv.length;
+			await command(function () {
+				var r = Api.GetSelection().GetTextRange();
+				var p = r.GetAllParagraphs()[0];
+				p.GetRange(Asc.scope.uzCaret, Asc.scope.uzCaret).Select();
+			}, false);
 			return;
 		}
 
-		var paragraphs = String(text).split("\n");
-		if (text.charAt(text.length - 1) === "\n")
-			paragraphs.pop();
-
-		var t = resolveTarget(target, text);
-		if (!t) return;
-
-		var opts = engineOptions();
-		var changed = false;
-		var result = paragraphs.map(function (p) {
-			var c = T.convert(p, t, opts);
-			if (c !== p) changed = true;
-			return c;
-		});
-
-		if (!changed) return;
-		await exec("ReplaceTextSmart", [result, "\t", NL]);
+		if (info.type === "shapes" && info.ids && info.ids.length) {
+			for (var i = 0; i < info.ids.length; i++) {
+				window.Asc.scope.uzShapeId = info.ids[i];
+				await command(function () {
+					var d = Api.GetByInternalId(Asc.scope.uzShapeId);
+					var r = d && d.GetTextRange ? d.GetTextRange() : null;
+					if (r) r.Select();
+				}, false);
+				await convertSelectedText(target);
+			}
+		}
 	}
 
 	// ------------------------------------------------------------------

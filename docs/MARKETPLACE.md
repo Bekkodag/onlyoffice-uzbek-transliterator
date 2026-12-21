@@ -18,7 +18,7 @@ Manbalar:
 | Talab | Holat |
 |---|---|
 | `config.json`, `index.html`, kod fayli, `CHANGELOG.md` | ✅ bor |
-| `version` — `x.x.x` ko'rinishida | ✅ `1.0.1` |
+| `version` — `x.x.x` ko'rinishida | ✅ `1.1.0` |
 | `offered` — muallif nomi | ✅ `Bekzod (Bekkodag)` |
 | `store.background` — kartochka foni (light/dark) | ✅ yashil-moviy gradient |
 | `store.icons` — `icon.png`, `@1.25x`…`@2x`, `icon.svg` | ✅ `resources/store/icons/` |
@@ -29,7 +29,7 @@ Manbalar:
 | Yorug' va qorong'i mavzuda chiroyli ko'rinish | ✅ ikonkalar ikkala mavzu uchun |
 | API kaliti ishlatsa — aloqa ma'lumoti | ➖ kerak emas (plagin internetsiz) |
 | Veb versiyada (Document Server) sinov | ⏳ qilinishi kerak (pastga qarang) |
-| Taqdimotlar (PPTX)da jonli sinov | ✅ 2026-12-21, Desktop 10.0 (tezkor tugmalar, yorliq, o'ng tugma menyusi, formatlash) |
+| Taqdimotlar (PPTX)da jonli sinov | ✅ 2026-12-21, Desktop 10.0 (tezkor tugmalar, yorliq, o'ng tugma menyusi, formatlash; v1.1.0: kursordagi so'z, blokni va bir nechta blokni tashqaridan tanlab o'girish) |
 
 > **E'tibor:** katalogga chiqqan plagin **veb** versiyada ham ishlaydi. U yerda tezkor tugmalar brauzer cheklovi sababli ishlamasligi mumkin — tugmalar va o'ng tugma menyusi ishlaydi. PR tavsifida buni ochiq yozish kerak.
 

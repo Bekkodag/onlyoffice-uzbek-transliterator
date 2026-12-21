@@ -68,8 +68,8 @@ Batafsil (rasmlar bilan, eski versiyalar va ONLYOFFICE Docs serveri uchun): [doc
 > Mac'da **⌃** — Control, **⌥** — Option tugmasi.
 
 **Foydali:**
-- **Hech narsa belgilanmagan bo'lsa** — kursor turgan bitta so'z o'giriladi (matn hujjatlarida). Yozayotganda juda qulay.
-- **Taqdimotlarda** matn bloki ichiga kirib, matnni belgilang (**⌘A** — blokdagi hamma matn).
+- **Hech narsa belgilanmagan bo'lsa** — kursor turgan bitta so'z o'giriladi (matn hujjatlarida ham, taqdimotlarda ham). Yozayotganda juda qulay.
+- **Taqdimotlarda** matn blokini bir marta bosib (ichiga kirmasdan, ramkasi tanlansin) tugmani bosing — blokdagi hamma matn o'giriladi. Bir nechta blokni (⇧/⌘ bilan bosib) tanlasangiz, hammasi birdaniga o'giriladi.
 - **Butun hujjat:** tugma tagidagi **▾** belgisi → «Butun hujjatni …».
 - **O'ng tugma menyusi:** belgilangan matn ustida sichqonchaning o'ng tugmasi → **O'zbekcha yozuv**.
 - **Bekor qilish:** odatdagidek **⌘Z** / **Ctrl+Z**.

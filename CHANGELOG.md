@@ -1,5 +1,10 @@
 # Change Log
 
+## 1.1.0
+
+* Presentations: with nothing selected, the word under the cursor is converted (as in documents).
+* Presentations: select one or more text boxes (without entering the text) to convert all their text at once; formatting is preserved.
+
 ## 1.0.1
 
 * Fixed the settings window title (apostrophe was shown as `&#x27;`).

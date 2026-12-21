@@ -104,6 +104,6 @@ Rasmiy qo'llanma: <https://api.onlyoffice.com/docs/plugins/development-workflow/
 | Tezkor tugma hech narsa qilmayapti | Matn belgilanganini tekshiring; **Sozlamalar** oynasida boshqa kombinatsiya tanlang |
 | Mac'da ⌥ bilan g'alati belgi yozildi | Tezkor tugmani **Sozlamalar** oynasida qayta yozing (masalan ⌃⇧K) |
 | Jadvaldagi katak o'zgarmadi | Formulali (`=`), sonli va mantiqiy (TRUE/FALSE) kataklar ataylab o'zgartirilmaydi |
-| Taqdimotda ishlamadi | Matnni shakl (text box) **ichida** belgilang |
+| Taqdimotda ishlamadi | Matn blokini tanlang yoki kursorni so'z ichiga qo'ying. ONLYOFFICE eski bo'lsa — matnni blok **ichida** belgilang |
 
 Hal bo'lmasa: [Issue oching](https://github.com/Bekkodag/onlyoffice-uzbek-transliterator/issues/new?template=bug_report.md) — ONLYOFFICE versiyasi va tizimingizni yozing.

@@ -92,3 +92,4 @@ Ruminiyacha **Ș ș** ham **Ş ş** sifatida qabul qilinadi.
 - Rus tilidan kirgan so'zlar lug'atda bo'lmasa, ц/ь/ъ qoidalar bo'yicha tiklanadi (masalan, «abzats» → «абзац» lug'atda bor, lekin har bir so'z ham emas). Bunday so'zlarni **Sozlamalar → Lug'at** ga qo'shing yoki [xabar bering](https://github.com/Bekkodag/onlyoffice-uzbek-transliterator/issues/new?template=word_rule.md).
 - Formulalar (Equation) ichidagi matn o'zgartirilmaydi.
 - Kirill matndagi ruscha gaplar ham lotinga o'giriladi.
+- **Taqdimotlarda** matnni shakl (matn bloki) ichida belgilang. Hech narsa belgilanmaganda kursordagi so'zni o'girish va butun shaklni (matn ichiga kirmasdan) tanlab o'girish hozircha faqat matn hujjatlarida ishlaydi.

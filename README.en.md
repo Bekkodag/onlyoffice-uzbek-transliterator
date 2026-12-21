@@ -59,7 +59,8 @@ More details (older versions, manual copy, ONLYOFFICE Docs server): [docs/INSTAL
 | To new alphabet (ö ğ ş ç) | **Ş** Yangi alifbo | ⌃⌥Y | Ctrl+Alt+Y |
 | Auto: detects the script | **⇄** Avto | ⌃⌥T | Ctrl+Alt+T |
 
-- **Nothing selected?** The word under the cursor is converted.
+- **Nothing selected?** The word under the cursor is converted (in text documents).
+- **Presentations:** click into a text box and select the text (**⌘A** selects all text in that box).
 - **Whole document:** the **▾** arrow under a button → "Butun hujjatni …".
 - **Right-click menu:** right-click selected text → **O'zbekcha yozuv**.
 - **Undo:** as usual, **⌘Z** / **Ctrl+Z**.

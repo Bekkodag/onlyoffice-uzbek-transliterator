@@ -29,7 +29,7 @@ Manbalar:
 | Yorug' va qorong'i mavzuda chiroyli ko'rinish | ✅ ikonkalar ikkala mavzu uchun |
 | API kaliti ishlatsa — aloqa ma'lumoti | ➖ kerak emas (plagin internetsiz) |
 | Veb versiyada (Document Server) sinov | ⏳ qilinishi kerak (pastga qarang) |
-| Taqdimotlar (PPTX)da jonli sinov | ⏳ qilinishi kerak |
+| Taqdimotlar (PPTX)da jonli sinov | ✅ 2026-12-21, Desktop 10.0 (tezkor tugmalar, yorliq, o'ng tugma menyusi, formatlash) |
 
 > **E'tibor:** katalogga chiqqan plagin **veb** versiyada ham ishlaydi. U yerda tezkor tugmalar brauzer cheklovi sababli ishlamasligi mumkin — tugmalar va o'ng tugma menyusi ishlaydi. PR tavsifida buni ochiq yozish kerak.
 

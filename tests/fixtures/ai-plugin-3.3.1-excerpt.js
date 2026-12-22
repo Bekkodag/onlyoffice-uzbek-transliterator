@@ -1,0 +1,5 @@
+/* ONLYOFFICE AI plagini 3.3.1 (scripts/agent/chunks/index-COwq-4ud-RcFhQVM1.js) dan
+   ikki parcha, faqat skript qaysi joyni tanishini tekshirish uchun.
+   (c) Ascensio System SIA, GNU AGPL v3. Bu fayl ishga tushirilmaydi. */
+vt=function(t){if(this.ended)return;const s=l(this,E,"m",Bs).call(this,t);this._emit("chunk",t,s);for(const r of t.choices){const i=s.choices[r.index];r.delta.content!=null&&i.message?.role==="assistant"&&i.message?.content&&(this._emit("content",r.delta.content,i.message.content))}};
+async function*_a(n,e,t={}){let s=Pr(),r=!1,i=!1;const a=t.splitInlineReasoning?new Er:void 0,o=new Map;for await(const p of n){if(e?.aborted&&!r){yield{isEnd:!0,responseMessage:_e()};return}const d=s;for(const m of p.choices){if(r)break;const u=m.delta;if(m.finish_reason){const C=a?.flush();C?.reasoning&&(i=!0,s=Xe(s,C.reasoning)),C?.text&&(i&&(s=z(s),i=!1),s=Ot(s,C.text)),i&&(s=z(s,!0)),r=!0;break}const S=ua(u);if(S&&(i=!0,s=Xe(s,S)),u.content){const C=a?a.push(u.content):{text:u.content,reasoning:""};C.reasoning&&(i=!0,s=Xe(s,C.reasoning)),C.text&&(i&&(s=z(s),i=!1),s=Ot(s,C.text))}const y=da(u.images)}}}

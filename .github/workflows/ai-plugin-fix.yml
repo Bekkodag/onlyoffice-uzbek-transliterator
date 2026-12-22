@@ -1,0 +1,114 @@
+name: AI plagin tuzatish skripti
+
+# Skript uchala tizimda sinanadi:
+#  1) soxta plagin papkalarida (bash, pwsh, Windows PowerShell 5.1);
+#  2) haqiqiy ONLYOFFICE Desktop Editors o'rnatilgan kompyuterda.
+on:
+  push:
+    branches: [main]
+    paths: ["tools/ai-plugin-fix/**", "tests/ai-plugin-fix.test.js", "tests/fixtures/**", ".github/workflows/ai-plugin-fix.yml"]
+  pull_request:
+    paths: ["tools/ai-plugin-fix/**", "tests/ai-plugin-fix.test.js", "tests/fixtures/**", ".github/workflows/ai-plugin-fix.yml"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"   # har dushanba: yangi ONLYOFFICE versiyasi bilan ham ishlayaptimi
+
+jobs:
+  unit:
+    name: Testlar (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: bash + perl
+        run: node tests/ai-plugin-fix.test.js
+        env: { AI_FIX_IMPL: bash }
+      - name: PowerShell 7
+        run: node tests/ai-plugin-fix.test.js
+        env: { AI_FIX_IMPL: pwsh }
+      - name: Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        run: node tests/ai-plugin-fix.test.js
+        env: { AI_FIX_IMPL: powershell }
+
+  real-app:
+    name: Haqiqiy ONLYOFFICE (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ONLYOFFICE o'rnatish (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL -o /tmp/oo.deb https://download.onlyoffice.com/install/desktop/editors/linux/onlyoffice-desktopeditors_amd64.deb
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq /tmp/oo.deb xvfb
+      - name: ONLYOFFICE o'rnatish (macOS)
+        if: runner.os == 'macOS'
+        run: brew install --cask onlyoffice
+      - name: ONLYOFFICE o'rnatish (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install onlyoffice -y --no-progress
+
+      - name: Ilova ichidagi AI plaginni topish
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux)   roots=(/opt/onlyoffice /usr/share/onlyoffice /usr/lib/onlyoffice) ;;
+            macOS)   roots=(/Applications/ONLYOFFICE.app) ;;
+            Windows) roots=("/c/Program Files/ONLYOFFICE") ;;
+          esac
+          dir=$(find "${roots[@]}" -type d -name '{9DC93CDB-B576-4F0C-B55E-FCC9C48DD007}' 2>/dev/null | head -1 || true)
+          if [ -z "$dir" ]; then
+            echo "AI plagin ilova ichida topilmadi"
+            find "${roots[@]}" -maxdepth 4 -type d -name 'sdkjs-plugins' 2>/dev/null || true
+            exit 1
+          fi
+          echo "Topildi: $dir"
+          grep -o '"version"[^,]*' "$dir/config.json"
+          echo "APP_PLUGIN=$dir" >> "$GITHUB_ENV"
+
+      - name: Ilovani bir marta ishga tushirish va foydalanuvchi papkalarini ko'rish
+        shell: bash
+        continue-on-error: true
+        run: |
+          set +e +o pipefail
+          case "$RUNNER_OS" in
+            Linux)
+              timeout 40 xvfb-run -a desktopeditors >/tmp/oo.log 2>&1
+              echo "--- ilova jurnali (oxiri)"; tail -20 /tmp/oo.log
+              dirs=("$HOME/.local/share/onlyoffice" "$HOME/.config/onlyoffice") ;;
+            macOS)
+              open -a ONLYOFFICE; sleep 40; pkill -f ONLYOFFICE
+              dirs=("$HOME/Library/Application Support/asc.onlyoffice.ONLYOFFICE") ;;
+            Windows)
+              exe=$(find "/c/Program Files/ONLYOFFICE" -iname 'DesktopEditors.exe' | head -1)
+              echo "Ilova: $exe"
+              ("$exe" >/dev/null 2>&1 &); sleep 40
+              taskkill //F //IM DesktopEditors.exe; taskkill //F //IM editors.exe
+              dirs=("$(cygpath -u "$LOCALAPPDATA")/ONLYOFFICE" "$(cygpath -u "$APPDATA")/ONLYOFFICE") ;;
+          esac
+          for d in "${dirs[@]}"; do echo "--- $d"; find "$d" -maxdepth 4 -type d 2>/dev/null | head -40; done
+          exit 0
+
+      - name: Sinov (bash)
+        shell: bash
+        run: bash tools/ai-plugin-fix/ci-real-app.sh bash
+      - name: Sinov (PowerShell)
+        shell: bash
+        run: bash tools/ai-plugin-fix/ci-real-app.sh pwsh
+      - name: Sinov (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash tools/ai-plugin-fix/ci-real-app.sh powershell

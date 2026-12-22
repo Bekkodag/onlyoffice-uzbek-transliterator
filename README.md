@@ -168,9 +168,9 @@ npm run build     # dist/uz-transliterator.plugin
 Tuzilma, arxitektura va hissa qo'shish: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 Rasmiy ONLYOFFICE plaginlar katalogiga chiqarish rejasi: [docs/MARKETPLACE.md](docs/MARKETPLACE.md)
 
-## 🧩 Qo'shimcha: AI Chat uchun tuzatish
+## 🧰 Qo'shimcha: ONLYOFFICE AI plagini uchun tuzatish
 
-ONLYOFFICE'ning o'z AI plagini lokal model bilan suhbatlashsa-yu, hujjat yoki taqdimotga yoza olmasa, [`extras/ai-chat-fix`](extras/ai-chat-fix/README.md) papkasidagi skript yordam berishi mumkin. U transliteratordan mustaqil, plagin bilan birga o'rnatilmaydi.
+Lokal model ulangan AI Chat slayd yarata olmasa, [tools/ai-plugin-fix](tools/ai-plugin-fix/README.md) skripti yordam berishi mumkin. U transliteratorga kirmaydi va alohida ishga tushiriladi.
 
 ## 📜 Litsenziya
 

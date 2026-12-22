@@ -6,17 +6,19 @@
 
 	var HELPER = "http://127.0.0.1:47820";
 	var KEY = "ovozli-yordamchi:v1";
-	var DEFAULTS = { helperToken: "", baseUrl: "", apiKey: "", model: "fast", mode: "brief", autoWrite: true, useSelection: false };
-	var FIELDS = ["helperToken", "baseUrl", "apiKey", "model"];
+	var DEFAULTS = { helperToken: "", baseUrl: "", apiKey: "", model: "fast", sttModel: "", ttsModel: "", ttsVoice: "", modelIds: [], speech: {}, mode: "brief", autoWrite: true, useSelection: false };
+	var FIELDS = ["helperToken", "baseUrl", "apiKey", "model", "sttModel", "ttsModel", "ttsVoice"];
 
 	var Core = window.OvozCore;
-	var cfg, state = "idle", poll = null, output = "", writing = null;
+	var cfg, state = "idle", poll = null, output = "", writing = null, player = null;
 	var $ = function (id) { return document.getElementById(id); };
 
 	function load() {
 		var saved = {};
 		try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
-		return Object.assign({}, DEFAULTS, saved);
+		saved = Object.assign({}, DEFAULTS, saved);
+		saved.baseUrl = Core.normalizeBaseUrl(saved.baseUrl);
+		return saved;
 	}
 	function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { } }
 
@@ -30,11 +32,13 @@
 		silent: "Ovoz eshitilmadi. Mikrofon tanlangani va o'chirilmaganini tekshiring.",
 		engine_loading: "Nutq modeli hali yuklanmoqda. Bir necha soniyadan keyin qayta bosing.",
 		engine_failed: "Nutq modeli ishlamadi. Yordamchi dasturni yopib, qayta oching.",
+		not_found: "Bu amal uchun «Ovoz yordamchisi» dasturini yangilash kerak.",
 		not_recording: "Yozuv allaqachon to'xtagan. Qaytadan boshlang."
 	};
 
 	function helper(method, path) {
 		return fetch(HELPER + path, { method: method, headers: { "X-Ovoz-Token": cfg.helperToken } }).then(function (r) {
+			if (r.ok && r.headers.get("Content-Type") === "audio/wav") return r.blob();
 			return r.json().then(function (j) {
 				if (!r.ok) { var e = new Error(HELPER_ERRORS[j.error] || "Yordamchi dastur xatosi: " + j.error); e.code = j.error; throw e; }
 				return j;
@@ -79,7 +83,7 @@
 
 	function stopRecord() {
 		setState("transcribing");
-		helper("POST", "/stop").then(function (j) {
+		(cfg.sttModel ? helper("POST", "/stop-audio").then(transcribeOnServer) : helper("POST", "/stop")).then(function (j) {
 			var box = $("transcript");
 			box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + j.text.trim();
 			setState("idle");
@@ -87,7 +91,24 @@
 		}).catch(fail);
 	}
 
-	function fail(e) { setState("idle"); showError(e.message); }
+	function transcribeOnServer(audio) {
+		var form = new FormData();
+		form.append("file", audio, "nutq.wav");
+		form.append("model", cfg.sttModel);
+		form.append("language", "uz");
+		form.append("response_format", "json");
+		return api("/audio/transcriptions", { method: "POST", body: form }).then(function (r) { return r.json(); }).then(function (j) {
+			if (!j.text || !j.text.trim()) throw new Error("Serverdagi STT modeli bo'sh javob qaytardi.");
+			return j;
+		});
+	}
+
+	function fail(e) {
+		// Eski yordamchi dastur "/stop-audio"ni bilmaydi: mikrofon ochiq qolmasin.
+		if (e.code === "not_found") helper("POST", "/cancel").catch(function () { });
+		setState("idle");
+		showError(e.message);
+	}
 
 	// ---------------- Model ----------------
 	function modelError(status) {
@@ -99,8 +120,8 @@
 	function api(path, options) {
 		options = options || {};
 		options.headers = { "Authorization": "Bearer " + cfg.apiKey };
-		if (options.body) options.headers["Content-Type"] = "application/json";
-		return fetch(cfg.baseUrl.replace(/\/+$/, "") + path, options).then(function (r) {
+		if (typeof options.body === "string") options.headers["Content-Type"] = "application/json";
+		return fetch(cfg.baseUrl + path, options).then(function (r) {
 			if (!r.ok) throw new Error(modelError(r.status));
 			return r;
 		}, function (e) {
@@ -121,7 +142,8 @@
 		output = Core.cleanOutput(output);
 		$("resultBox").hidden = !output;
 		$("result").innerHTML = Core.toHtml(output);
-		$("btnInsert").disabled = $("btnCopy").disabled = !final;
+		$("btnInsert").disabled = $("btnCopy").disabled = $("btnSpeak").disabled = !final;
+		$("btnSpeak").hidden = !cfg.ttsModel;
 	}
 
 	function refreshWrite() {
@@ -189,26 +211,100 @@
 		flash($("btnCopy"), ok ? "Nusxa olindi" : "Nusxa olinmadi");
 	}
 
+	function stopSpeaking() {
+		if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; }
+		$("btnSpeak").textContent = "Tinglash";
+	}
+
+	function speak() {
+		if (player) return stopSpeaking();
+		showError();
+		var btn = $("btnSpeak");
+		btn.disabled = true;
+		btn.textContent = "Tayyorlanmoqda…";
+		var body = { model: cfg.ttsModel, input: Core.toPlain(output), response_format: "mp3" };
+		if (cfg.ttsVoice) body.voice = cfg.ttsVoice;
+		api("/audio/speech", { method: "POST", body: JSON.stringify(body) }).then(function (r) { return r.blob(); }).then(function (audio) {
+			player = new Audio(URL.createObjectURL(audio));
+			player.onended = stopSpeaking;
+			btn.textContent = "To'xtatish";
+			return player.play();
+		}).catch(function (e) { stopSpeaking(); showError(e.message); }).then(function () { btn.disabled = false; });
+	}
+
 	// ---------------- Sozlamalar ----------------
+	function fill(id, first, ids, value, note) {
+		var box = $(id);
+		box.innerHTML = "";
+		function add(v, text, disabled) {
+			var o = document.createElement("option");
+			o.value = v; o.textContent = text; o.disabled = !!disabled;
+			box.appendChild(o);
+		}
+		if (first) add("", first);
+		if (value && ids.indexOf(value) < 0) ids = [value].concat(ids);
+		ids.forEach(function (i) { add(i, i + (note ? " (" + note + ")" : ""), note); });
+		box.value = value;
+	}
+
+	function fillModels() {
+		var by = { chat: [], stt: [], tts: [], other: [] };
+		cfg.modelIds.forEach(function (i) { by[Core.modelKind(i)].push(i); });
+		var none = "serverda xizmat yo'q";
+		fill("model", "", by.chat, cfg.model);
+		fill("sttModel", "Shu Mac'da (rubaiSTT, o'zbekcha)", by.stt, cfg.sttModel, cfg.speech.stt ? "" : none);
+		fill("ttsModel", "O'chirilgan", by.tts, cfg.ttsModel, cfg.speech.tts ? "" : none);
+		$("voiceBox").hidden = !cfg.ttsModel;
+		return by;
+	}
+
+	/* Bo'sh so'rov: xizmat bo'lsa server 400/422 qaytaradi, bo'lmasa 404. */
+	function hasEndpoint(path) {
+		return fetch(cfg.baseUrl + path, { method: "POST", headers: { "Authorization": "Bearer " + cfg.apiKey, "Content-Type": "application/json" }, body: "{}" })
+			.then(function (r) { return r.status !== 404 && r.status !== 405 && r.status < 500; }, function () { return false; });
+	}
+
+	function loadModels() {
+		return api("/models").then(function (r) { return r.json(); }).then(function (j) {
+			return Promise.all([hasEndpoint("/audio/transcriptions"), hasEndpoint("/audio/speech")]).then(function (has) {
+				cfg.modelIds = (j.data || []).map(function (m) { return m.id; });
+				cfg.speech = { stt: has[0], tts: has[1] };
+				if (!has[0]) cfg.sttModel = "";
+				if (!has[1]) cfg.ttsModel = "";
+				save();
+				return fillModels();
+			});
+		});
+	}
+
 	function openSettings() {
+		fillModels();
 		FIELDS.forEach(function (f) { $(f).value = cfg[f]; });
 		$("autoWrite").checked = cfg.autoWrite;
 		$("main").hidden = true; $("settings").hidden = false;
 	}
-	function closeSettings() { $("settings").hidden = true; $("main").hidden = false; }
+	function closeSettings() {
+		$("btnSpeak").hidden = !cfg.ttsModel;
+		 $("settings").hidden = true; $("main").hidden = false; }
 
 	function saveAndCheck() {
 		FIELDS.forEach(function (f) { cfg[f] = $(f).value.trim(); });
+		cfg.baseUrl = $("baseUrl").value = Core.normalizeBaseUrl(cfg.baseUrl);
 		cfg.autoWrite = $("autoWrite").checked;
 		save();
 		$("checkHelper").textContent = $("checkModel").textContent = "Tekshirilmoqda…";
+		$("checkSpeech").textContent = "";
 		helper("GET", "/status").then(function (j) {
 			$("checkHelper").textContent = j.engine === "ready" ? "Ovoz yordamchisi: ulandi." : "Ovoz yordamchisi: ulandi, nutq modeli yuklanmoqda.";
 		}, function (e) { $("checkHelper").textContent = "Ovoz yordamchisi: " + e.message; });
-		api("/models").then(function (r) { return r.json(); }).then(function (j) {
-			var ids = (j.data || []).map(function (m) { return m.id; });
-			$("checkModel").textContent = ids.indexOf(cfg.model) >= 0 ? "AI model: ulandi."
-				: "Serverda «" + cfg.model + "» modeli yo'q. Mavjudlari: " + ids.join(", ");
+		loadModels().then(function (by) {
+			$("checkModel").textContent = by.chat.indexOf(cfg.model) >= 0 ? "AI model: ulandi, " + cfg.modelIds.length + " ta model topildi."
+				: "Serverda «" + cfg.model + "» modeli yo'q. Ro'yxatdan boshqasini tanlab, qayta saqlang.";
+			$("checkSpeech").textContent = ["stt", "tts"].map(function (k) {
+				var name = k.toUpperCase();
+				if (by[k].length) return name + ": " + by[k].join(", ") + (cfg.speech[k] ? "." : ". Serverda bu xizmatning manzili ochilmagan.");
+				return cfg.speech[k] ? name + ": xizmat bor, lekin ro'yxatda modeli topilmadi." : name + ": serverda topilmadi.";
+			}).join(" ");
 		}).catch(function (e) { $("checkModel").textContent = "AI model: " + e.message; });
 	}
 
@@ -229,6 +325,8 @@
 		$("btnWrite").onclick = write;
 		$("btnInsert").onclick = insert;
 		$("btnCopy").onclick = copy;
+		$("btnSpeak").onclick = speak;
+		$("ttsModel").onchange = function () { $("voiceBox").hidden = !this.value; };
 		$("btnSettings").onclick = openSettings;
 		$("btnBack").onclick = closeSettings;
 		$("btnSave").onclick = saveAndCheck;

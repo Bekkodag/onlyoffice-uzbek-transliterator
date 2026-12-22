@@ -120,7 +120,24 @@
 		return Math.floor(sec / 60) + ":" + ("0" + sec % 60).slice(-2);
 	}
 
-	var api = { MODES: MODES, buildMessages: buildMessages, createStreamReader: createStreamReader, cleanOutput: cleanOutput, toHtml: toHtml, toPlain: toPlain, clock: clock };
+	/* "https://server" ham, to'liq "/v1/chat/completions" manzili ham qabul qilinadi. */
+	function normalizeBaseUrl(url) {
+		var u = url.trim().replace(/[?#].*$/, "").replace(/\/+$/, "");
+		if (!u) return "";
+		if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+		u = u.replace(/\/(chat\/completions|models)$/, "");
+		return /^https?:\/\/[^\/]+$/i.test(u) ? u + "/v1" : u;
+	}
+
+	/* /models javobida model turi yo'q, shuning uchun nomidan aniqlanadi. */
+	function modelKind(id) {
+		if (/embed|rerank|bge-|moderation/i.test(id)) return "other";
+		if (/whisper|transcri|parakeet|canary|(^|[^a-z])(asr|stt)([^a-z]|$)|rubaistt/i.test(id)) return "stt";
+		if (/(^|[^a-z])tts([^a-z]|$)|kokoro|piper|xtts|orpheus|text-to-speech/i.test(id)) return "tts";
+		return "chat";
+	}
+
+	var api = { normalizeBaseUrl: normalizeBaseUrl, modelKind: modelKind, MODES: MODES, buildMessages: buildMessages, createStreamReader: createStreamReader, cleanOutput: cleanOutput, toHtml: toHtml, toPlain: toPlain, clock: clock };
 	if (typeof module !== "undefined" && module.exports) module.exports = api;
 	else root.OvozCore = api;
 })(this);

@@ -259,7 +259,12 @@ struct Request {
     let token: String?
 }
 
-typealias Reply = (Int, [String: Any]) -> Void
+enum Body {
+    case json([String: Any])
+    case wav(Data)
+}
+
+typealias Reply = (Int, Body) -> Void
 
 final class LocalServer {
     private let listener: NWListener
@@ -306,16 +311,24 @@ final class LocalServer {
             if parts.count == 2, parts[0].lowercased() == "x-ovoz-token" { token = parts[1].trimmingCharacters(in: .whitespaces) }
         }
         let request = Request(method: String(first[0]), path: String(first[1]), token: token)
-        if request.method == "OPTIONS" { send(c, 204, nil); return }
+        if request.method == "OPTIONS" { send(c, 204, .json([:])); return }
         handler(request) { [weak self] status, json in self?.send(c, status, json) }
     }
 
-    private func send(_ c: NWConnection, _ status: Int, _ json: [String: Any]?) {
-        let body = json.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
+    private func send(_ c: NWConnection, _ status: Int, _ reply: Body) {
+        let body: Data, type: String
+        switch reply {
+        case .json(let j):
+            body = status == 204 ? Data() : (try? JSONSerialization.data(withJSONObject: j)) ?? Data()
+            type = "application/json; charset=utf-8"
+        case .wav(let data):
+            body = data
+            type = "audio/wav"
+        }
         // Istalgan sahifa so'rov yubora oladi, shuning uchun himoya CORS emas, ulanish kodi.
         let head = [
             "HTTP/1.1 \(status) \(status < 300 ? "OK" : "Error")",
-            "Content-Type: application/json; charset=utf-8",
+            "Content-Type: \(type)",
             "Content-Length: \(body.count)",
             "Access-Control-Allow-Origin: *",
             "Access-Control-Allow-Methods: GET, POST, OPTIONS",
@@ -369,36 +382,38 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func route(_ r: Request, _ reply: @escaping Reply) {
-        guard r.token == config.token else { reply(401, ["error": "unauthorized"]); return }
+        guard r.token == config.token else { reply(401, .json(["error": "unauthorized"])); return }
         switch (r.method, r.path) {
         case ("GET", "/status"):
             let p = recorder.progress
-            reply(200, ["state": transcribing ? "transcribing" : recorder.isRecording ? "recording" : "idle",
-                        "engine": engine.state, "seconds": p.seconds, "level": Double(p.level)])
+            reply(200, .json(["state": transcribing ? "transcribing" : recorder.isRecording ? "recording" : "idle",
+                        "engine": engine.state, "seconds": p.seconds, "level": Double(p.level)]))
         case ("POST", "/start"): start(reply)
-        case ("POST", "/stop"): stop(reply)
+        case ("POST", "/stop"): finish(reply) { self.transcribe($0, reply) }
+        // Panelda serverdagi STT modeli tanlansa, yozuvning o'zi panelga beriladi.
+        case ("POST", "/stop-audio"): finish(reply) { reply(200, .wav(wav($0))) }
         case ("POST", "/cancel"):
             endRecording()
-            reply(200, ["state": "idle"])
-        default: reply(404, ["error": "not_found"])
+            reply(200, .json(["state": "idle"]))
+        default: reply(404, .json(["error": "not_found"]))
         }
     }
 
     private func start(_ reply: @escaping Reply) {
-        guard engine.state == "ready" else { reply(503, ["error": engine.state == "failed" ? "engine_failed" : "engine_loading"]); return }
-        guard !transcribing else { reply(409, ["error": "busy"]); return }
+        guard engine.state == "ready" else { reply(503, .json(["error": engine.state == "failed" ? "engine_failed" : "engine_loading"])); return }
+        guard !transcribing else { reply(409, .json(["error": "busy"])); return }
         AVCaptureDevice.requestAccess(for: .audio) { granted in
             DispatchQueue.main.async {
-                guard granted else { reply(403, ["error": "mic_denied"]); return }
+                guard granted else { reply(403, .json(["error": "mic_denied"])); return }
                 if !self.recorder.isRecording {
                     do { try self.recorder.start() } catch {
-                        reply(409, ["error": (error as? Failure)?.code ?? "no_input"]); return
+                        reply(409, .json(["error": (error as? Failure)?.code ?? "no_input"])); return
                     }
                     // Panel yopilib qolsa ham mikrofon cheksiz ochiq qolmasin.
                     self.limit = Timer.scheduledTimer(withTimeInterval: maxSeconds + 60, repeats: false) { [weak self] _ in self?.endRecording() }
                 }
                 self.refreshIcon()
-                reply(200, ["state": "recording"])
+                reply(200, .json(["state": "recording"]))
             }
         }
     }
@@ -412,17 +427,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return result
     }
 
-    private func stop(_ reply: @escaping Reply) {
-        guard recorder.isRecording else { reply(409, ["error": "not_recording"]); return }
+    private func finish(_ reply: @escaping Reply, _ use: ([Float]) -> Void) {
+        guard recorder.isRecording else { reply(409, .json(["error": "not_recording"])); return }
         let r = endRecording()
         // Whisper jimlikda ham matn to'qib chiqaradi, shuning uchun jim yozuvni unga bermaymiz.
-        guard r.samples.count > Int(sampleRate / 2), r.peak > silenceLevel else { reply(422, ["error": "silent"]); return }
+        guard r.samples.count > Int(sampleRate / 2), r.peak > silenceLevel else { reply(422, .json(["error": "silent"])); return }
+        use(r.samples)
+    }
+
+    private func transcribe(_ samples: [Float], _ reply: @escaping Reply) {
         transcribing = true
-        Engine.transcribe(r.samples) { result in
+        Engine.transcribe(samples) { result in
             self.transcribing = false
             switch result {
-            case .success(let text): text.isEmpty ? reply(422, ["error": "silent"]) : reply(200, ["text": text])
-            case .failure(let f): reply(500, ["error": f.code])
+            case .success(let text): text.isEmpty ? reply(422, .json(["error": "silent"])) : reply(200, .json(["text": text]))
+            case .failure(let f): reply(500, .json(["error": f.code]))
             }
         }
     }

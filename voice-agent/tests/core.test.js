@@ -16,4 +16,8 @@ assert.strictEqual(C.toHtml("2*3*4"), "<p>2*3*4</p>");
 assert.strictEqual(C.toPlain("## A\n- **b**"), "A\n• b");
 assert.strictEqual(C.clock(65.9), "1:05");
 const m = C.buildMessages("text", "gap", "sel"); assert.ok(m[1].content.includes("sel") && m[1].content.includes("gap"));
+for (const [a, b] of [["https://s.uz", "https://s.uz/v1"], ["s.uz/", "https://s.uz/v1"], ["https://s.uz/v1/", "https://s.uz/v1"], ["https://s.uz/v1/chat/completions", "https://s.uz/v1"], ["http://10.0.0.1:8000", "http://10.0.0.1:8000/v1"], ["https://s.uz/api/openai", "https://s.uz/api/openai"], ["", ""]])
+	assert.strictEqual(C.normalizeBaseUrl(a), b);
+for (const [a, b] of [["smart", "chat"], ["fast", "chat"], ["mistral-nano", "chat"], ["whisper-large-v3", "stt"], ["stt", "stt"], ["uz-stt-v1", "stt"], ["Qwen3-ASR", "stt"], ["tts-1", "tts"], ["kokoro", "tts"], ["text-embedding-3", "other"]])
+	assert.strictEqual(C.modelKind(a), b, a);
 console.log("core: ok");

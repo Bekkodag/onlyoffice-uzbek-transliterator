@@ -80,7 +80,8 @@ for (const impl of impls) {
 		return { code: r.status, out: (r.stdout || "") + (r.stderr || "") };
 	};
 	const text = (dir, f) => fs.readFileSync(path.join(dir, "chunks", f), "latin1");
-	const load = (dir, f) => { const p = path.join(dir, "chunks", f); delete require.cache[p]; return require(p); };
+	// require keshni haqiqiy yo'l bo'yicha saqlaydi (macOS: /var -> /private/var)
+	const load = (dir, f) => { const p = fs.realpathSync(path.join(dir, "chunks", f)); delete require.cache[p]; return require(p); };
 	const ok = (r, code, msg) => assert.strictEqual(r.code, code, `[${impl.name}] ${msg}\n${r.out}`);
 
 	try {

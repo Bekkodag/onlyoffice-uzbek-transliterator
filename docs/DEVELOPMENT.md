@@ -27,6 +27,7 @@ plugin/                     ← ONLYOFFICE'ga o'rnatiladigan plaginning o'zi
 tests/test.js               ← dvigatel testlari
 tools/build.sh              ← dist/uz-transliterator.plugin yig'adi
 tools/marketplace.sh        ← rasmiy katalog uchun papka tayyorlaydi (docs/MARKETPLACE.md)
+tools/ai-plugin-fix/        ← ONLYOFFICE AI plagini uchun alohida tuzatish skripti
 docs/                       ← hujjatlar va rasmlar
 .github/workflows/          ← avtomatik test va reliz
 ```

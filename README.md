@@ -168,6 +168,10 @@ npm run build     # dist/uz-transliterator.plugin
 Tuzilma, arxitektura va hissa qo'shish: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 Rasmiy ONLYOFFICE plaginlar katalogiga chiqarish rejasi: [docs/MARKETPLACE.md](docs/MARKETPLACE.md)
 
+## 🧰 Qo'shimcha: ONLYOFFICE AI plagini uchun tuzatish
+
+Lokal model ulangan AI Chat slayd yarata olmasa, [tools/ai-plugin-fix](tools/ai-plugin-fix/README.md) skripti yordam berishi mumkin. U transliteratorga kirmaydi va alohida ishga tushiriladi.
+
 ## 📜 Litsenziya
 
 [GNU AGPL v3](LICENSE). `plugin/vendor/` papkasidagi ONLYOFFICE plagin SDK fayllari © Ascensio System SIA, AGPL v3.

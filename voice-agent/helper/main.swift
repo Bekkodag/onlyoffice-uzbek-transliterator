@@ -129,6 +129,38 @@ func wav(_ samples: [Float]) -> Data {
     return d
 }
 
+/// Uzun yozuvni eng jim joylaridan 25 soniyagacha bo'laklarga ajratadi.
+/// Whisper 30 soniyalik oyna bilan ishlaydi va oyna chegarasida gaplarni tushirib qoldirishi mumkin.
+func splitAtPauses(_ samples: [Float]) -> [[Float]] {
+    let frame = Int(sampleRate * 0.03), window = 10
+    let shortest = Int(sampleRate * 10) / frame, longest = Int(sampleRate * 25) / frame
+    let energy = stride(from: 0, to: samples.count - frame + 1, by: frame).map { i in
+        samples[i..<i + frame].reduce(Float(0)) { $0 + $1 * $1 }
+    }
+    var chunks: [[Float]] = []
+    var start = 0
+    while energy.count - start > longest {
+        var best = start + longest - window, quietest = Float.infinity
+        for i in (start + shortest)...(start + longest - window) {
+            let e = energy[i..<i + window].reduce(0, +)
+            if e <= quietest { quietest = e; best = i }
+        }
+        let cut = best + window / 2
+        chunks.append(Array(samples[start * frame..<cut * frame]))
+        start = cut
+    }
+    chunks.append(Array(samples[(start * frame)...]))
+    return chunks
+}
+
+func loudest(_ samples: [Float]) -> Float {
+    let step = 1600
+    return stride(from: 0, to: samples.count, by: step).map { i in
+        let part = samples[i..<min(i + step, samples.count)]
+        return (part.reduce(Float(0)) { $0 + $1 * $1 } / Float(part.count)).squareRoot()
+    }.max() ?? 0
+}
+
 // MARK: - Nutq modeli
 
 final class Engine {
@@ -173,7 +205,22 @@ final class Engine {
         }.resume()
     }
 
-    func transcribe(_ audio: Data, done: @escaping (Result<String, Failure>) -> Void) {
+    static func transcribe(_ samples: [Float], done: @escaping (Result<String, Failure>) -> Void) {
+        // Jim bo'lakda whisper matn to'qib chiqaradi.
+        let chunks = splitAtPauses(samples).filter { loudest($0) > silenceLevel }
+        func next(_ index: Int, _ texts: [String]) {
+            guard index < chunks.count else { done(.success(texts.filter { !$0.isEmpty }.joined(separator: " "))); return }
+            send(wav(chunks[index])) { result in
+                switch result {
+                case .success(let text): next(index + 1, texts + [text])
+                case .failure: done(result)
+                }
+            }
+        }
+        next(0, [])
+    }
+
+    private static func send(_ audio: Data, done: @escaping (Result<String, Failure>) -> Void) {
         let boundary = "ovoz-" + UUID().uuidString
         var body = Data()
         func field(_ name: String, _ value: String) {
@@ -181,6 +228,8 @@ final class Engine {
         }
         field("response_format", "json")
         field("temperature", "0.0")
+        // rubaiSTT vaqt belgilari bilan ishlatilsa, matn boshiga ortiqcha "du." qo'shadi.
+        field("no_timestamps", "true")
         body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
         body.append(audio)
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
@@ -369,7 +418,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Whisper jimlikda ham matn to'qib chiqaradi, shuning uchun jim yozuvni unga bermaymiz.
         guard r.samples.count > Int(sampleRate / 2), r.peak > silenceLevel else { reply(422, ["error": "silent"]); return }
         transcribing = true
-        engine.transcribe(wav(r.samples)) { result in
+        Engine.transcribe(r.samples) { result in
             self.transcribing = false
             switch result {
             case .success(let text): text.isEmpty ? reply(422, ["error": "silent"]) : reply(200, ["text": text])
@@ -420,6 +469,24 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
         } catch { NSAlert(error: error).runModal() }
     }
+}
+
+// Sinov uchun: OvozYordamchisi --transcribe fayl.wav (dastur ochiq turganda, 16 kHz mono)
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--transcribe" {
+    guard let file = try? AVAudioFile(forReading: URL(fileURLWithPath: CommandLine.arguments[2])),
+          file.processingFormat.sampleRate == sampleRate, file.processingFormat.channelCount == 1,
+          let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+          (try? file.read(into: buffer)) != nil, let data = buffer.floatChannelData else {
+        FileHandle.standardError.write(Data("Fayl 16 kHz mono WAV bo'lishi kerak\n".utf8))
+        exit(2)
+    }
+    Engine.transcribe(Array(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))) { result in
+        switch result {
+        case .success(let text): print(text); exit(0)
+        case .failure(let f): FileHandle.standardError.write(Data((f.code + "\n").utf8)); exit(1)
+        }
+    }
+    RunLoop.main.run()
 }
 
 let app = NSApplication.shared

@@ -24,6 +24,7 @@
 
 	var RULES =
 		"Sen hujjat yozishda yordam berasan. Foydalanuvchi masalani ovoz bilan tushuntirgan, matn nutqni tanish dasturidan olingan. " +
+		"U kichik harflarda, tinish belgilari ishonchsiz va raqamlar so'z bilan yozilgan bo'ladi: bosh harf, tinish belgilari va raqamlarni tikla. " +
 		"Unda noto'g'ri eshitilgan so'zlar bo'lishi mumkin: ma'nosi kontekstdan aniq bo'lsa tuzat, aniq bo'lmasa [noaniq: so'z] deb qoldir. " +
 		"Aytilmagan fakt, raqam, ism yoki sana qo'shma. Aytilganlar qaysi tilda bo'lsa, o'sha tilda yoz; o'zbekcha bo'lsa lotin yozuvida yoz. " +
 		"Agar foydalanuvchi matn qanday bo'lishini aytgan bo'lsa (masalan, xat yoki qisqa), shunga amal qil. " +

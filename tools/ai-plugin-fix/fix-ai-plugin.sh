@@ -2,6 +2,7 @@
 #
 # ONLYOFFICE "AI" plaginidagi (AI Chat) bitta xatoni tuzatadi.
 # Transliterator plaginiga aloqasi yo'q, mustaqil yordamchi skript.
+# macOS va Linux uchun. Windows'da fix-ai-plugin.cmd (PowerShell) ni ishlating.
 #
 # XATO NIMADA
 #   AI Chat model javobini bo'laklab (stream) o'qiydi. Ba'zi lokal serverlar
@@ -63,27 +64,64 @@ done
 command -v perl >/dev/null || die "perl topilmadi"
 
 # --- 1. Plaginni topish -----------------------------------------------------
-# Faqat foydalanuvchi papkasi qaraladi. ONLYOFFICE.app ichidagi faylni
-# o'zgartirish ilovaning raqamli imzosini buzadi, shuning uchun unga tegmaymiz.
-if [ -z "$PLUGIN_DIR" ]; then
-	for base in \
-		"$HOME/Library/Application Support/asc.onlyoffice.ONLYOFFICE/data/addon/sdkjs-plugins" \
-		"${XDG_DATA_HOME:-$HOME/.local/share}/onlyoffice/desktopeditors/sdkjs-plugins"
-	do
-		if [ -d "$base/$GUID" ]; then PLUGIN_DIR="$base/$GUID"; break; fi
+# Faqat foydalanuvchi papkalari qaraladi. Ilova ichidagi (ONLYOFFICE.app,
+# /opt, Program Files) faylga tegmaymiz: macOS'da bu raqamli imzoni buzadi,
+# Linux va Windows'da esa ilova yangilanganda baribir o'chib ketadi.
+# Plagin Plaginlar menejeri orqali yangilanganda yangi nusxasi foydalanuvchi
+# papkasiga tushadi va ONLYOFFICE ilova ichidagisi o'rniga shuni ishlatadi.
+candidates() {
+	local roots=() r
+	case "$(uname -s)" in
+		Darwin)
+			roots+=("$HOME/Library/Application Support/asc.onlyoffice.ONLYOFFICE/data") ;;
+		MINGW*|MSYS*|CYGWIN*)
+			# Windows (Git Bash): %LOCALAPPDATA%\ONLYOFFICE\DesktopEditors\data
+			for r in "${LOCALAPPDATA:-}" "${APPDATA:-}"; do
+				[ -n "$r" ] || continue
+				if command -v cygpath >/dev/null; then r="$(cygpath -u "$r")"; fi
+				roots+=("$r/ONLYOFFICE/DesktopEditors/data")
+			done ;;
+		*)
+			local x="${XDG_DATA_HOME:-$HOME/.local/share}"
+			roots+=(
+				"$x/onlyoffice/desktopeditors"
+				"$x/onlyoffice/desktopeditors/data"
+				"$HOME/.var/app/org.onlyoffice.desktopeditors/data/onlyoffice/desktopeditors"
+				"$HOME/snap/onlyoffice-desktopeditors/current/.local/share/onlyoffice/desktopeditors"
+			) ;;
+	esac
+	for r in "${roots[@]}"; do
+		printf '%s\n' "$r/addon/sdkjs-plugins/$GUID" "$r/sdkjs-plugins/$GUID"
 	done
-	[ -n "$PLUGIN_DIR" ] || die "AI plagin topilmadi. ONLYOFFICE'da o'rnatilganini tekshiring yoki papkani --dir bilan ko'rsating."
-fi
-[ -f "$PLUGIN_DIR/config.json" ] || die "bu papkada plagin yo'q: $PLUGIN_DIR"
-PLUGIN_DIR="$(cd "$PLUGIN_DIR" && pwd -P)"
-case "$PLUGIN_DIR" in
-	*.app/*) die "plagin ilova ichida turibdi, unga tegib bo'lmaydi: $PLUGIN_DIR" ;;
-esac
-grep -qF "$GUID" "$PLUGIN_DIR/config.json" || die "bu ONLYOFFICE AI plagini emas: $PLUGIN_DIR"
+}
 
-VERSION="$(perl -0777 -ne 'print $1 if /"version"\s*:\s*"([^"]+)"/' "$PLUGIN_DIR/config.json")"
-echo "Plagin:  $PLUGIN_DIR"
-echo "Versiya: ${VERSION:-?}"
+# Papkani tekshiradi va uning to'liq yo'lini DIRS ro'yxatiga qo'shadi.
+add_dir() {
+	local d="$1"
+	[ -f "$d/config.json" ] || die "bu papkada plagin yo'q: $d"
+	d="$(cd "$d" && pwd -P)"
+	case "$d" in
+		*.app/*|/opt/*|/usr/*|/snap/*|*/[Pp]rogram\ [Ff]iles*)
+			die "plagin ilova ichida turibdi, unga tegmaymiz: $d" ;;
+	esac
+	grep -qF "$GUID" "$d/config.json" || die "bu ONLYOFFICE AI plagini emas: $d"
+	DIRS+=("$d")
+}
+
+DIRS=()
+if [ -n "$PLUGIN_DIR" ]; then
+	add_dir "$PLUGIN_DIR"
+else
+	while IFS= read -r c; do
+		if [ -f "$c/config.json" ]; then add_dir "$c"; fi
+	done < <(candidates)
+	if [ "${#DIRS[@]}" -eq 0 ]; then
+		echo "AI plagin foydalanuvchi papkasida topilmadi."
+		echo "Demak, ilova bilan birga kelgan nusxa ishlatilmoqda. U 3.3 dan eski va bu xato unda yo'q."
+		echo "AI plagin Plaginlar menejeri orqali yangilangan bo'lsa, papkani --dir bilan ko'rsating."
+		exit 0
+	fi
+fi
 
 # --- 2. Kodni tahlil qilish -------------------------------------------------
 # Fayl va o'zgaruvchi nomlari har versiyada boshqacha bo'lishi mumkin, shuning
@@ -91,6 +129,7 @@ echo "Versiya: ${VERSION:-?}"
 #   count  FAYL  -> "xatoli tuzatilgan" (nechta joy topilgani)
 #   fix    FAYL  -> tuzatilgan matnni chiqaradi
 #   revert FAYL  -> tuzatishdan oldingi matnni chiqaradi
+# Xuddi shu qoidalar fix-ai-plugin.ps1 da ham bor, ularni birga o'zgartiring.
 engine() {
 	perl -0777 -e '
 		use strict; use warnings;
@@ -116,63 +155,84 @@ engine() {
 	' "$1" "$2"
 }
 
-BUGGY=""; FIXED=""; NBUGGY=0; NFIXED=0; NREADERS=0
-while IFS= read -r -d '' f; do
-	NREADERS=$((NREADERS + 1))
-	read -r b d < <(engine count "$f") || die "faylni o'qib bo'lmadi: $f"
-	# Bitta faylda bittadan ortiq mos joy bo'lsa, taxmin qilmaymiz.
-	[ $((b + d)) -le 1 ] || die "kutilmagan kod ($b xatoli, $d tuzatilgan joy): $f"
-	if [ "$b" = 1 ]; then BUGGY="$f"; NBUGGY=$((NBUGGY + 1)); fi
-	if [ "$d" = 1 ]; then FIXED="$f"; NFIXED=$((NFIXED + 1)); fi
-done < <(find "$PLUGIN_DIR" -type f -name '*.js' -exec grep -q 'finish_reason' {} \; -print0)
-
-[ "$((NBUGGY + NFIXED))" -le 1 ] || die "xato bir nechta faylda topildi, skript bunday versiyani bilmaydi."
-
 # --- 3. Faylni xavfsiz almashtirish -----------------------------------------
 # Yangi matn avval vaqtinchalik faylga yoziladi va tekshiriladi. Shundan
 # keyingina asl fayl o'rniga qo'yiladi, yarim yozilgan fayl qolmaydi.
 rewrite() { # $1 = fix|revert, $2 = fayl, $3 = kutilgan "xatoli tuzatilgan" soni
 	local tmp="$2.tmp.$$"
 	trap 'rm -f "'"$tmp"'"' EXIT
-	cp -p "$2" "$tmp"                 # fayl ruxsatlari saqlansin
-	engine "$1" "$2" > "$tmp"
+	cp -p "$2" "$tmp" || die "vaqtinchalik fayl yaratilmadi, asl fayl o'zgarmadi."   # ruxsatlar saqlansin
+	engine "$1" "$2" > "$tmp" || die "fayl o'qilmadi, asl fayl o'zgarmadi."
 	[ "$(engine count "$tmp")" = "$3" ] || die "tekshiruvdan o'tmadi, asl fayl o'zgarmadi."
-	mv -f "$tmp" "$2"
+	mv -f "$tmp" "$2" || die "fayl almashtirilmadi: $2"
 	trap - EXIT
 }
 
-restart_note() {
-	echo "Endi hujjatlarni saqlab, ONLYOFFICE'dan to'liq chiqing (Mac: Cmd+Q) va qayta oching."
+# --- 4. Bitta plagin papkasi bilan ishlash ----------------------------------
+# Natija kodi: 0 joyida, 2 o'zgartirildi (qayta ishga tushirish kerak), 3 xato bor (--check).
+process() {
+	local dir="$1" version f b d
+	local buggy="" fixed="" nbuggy=0 nfixed=0 nreaders=0
+	version="$(perl -0777 -ne 'print $1 if /"version"\s*:\s*"([^"]+)"/' "$dir/config.json")"
+	echo "Plagin:  $dir"
+	echo "Versiya: ${version:-?}"
+
+	while IFS= read -r -d '' f; do
+		nreaders=$((nreaders + 1))
+		read -r b d < <(engine count "$f") || die "faylni o'qib bo'lmadi: $f"
+		# Bitta faylda bittadan ortiq mos joy bo'lsa, taxmin qilmaymiz.
+		[ $((b + d)) -le 1 ] || die "kutilmagan kod ($b xatoli, $d tuzatilgan joy): $f"
+		if [ "$b" = 1 ]; then buggy="$f"; nbuggy=$((nbuggy + 1)); fi
+		if [ "$d" = 1 ]; then fixed="$f"; nfixed=$((nfixed + 1)); fi
+	done < <(find "$dir" -type f -name '*.js' -exec grep -q 'finish_reason' {} \; -print0)
+
+	[ "$((nbuggy + nfixed))" -le 1 ] || die "xato bir nechta faylda topildi, skript bunday versiyani bilmaydi."
+
+	if [ "$MODE" = restore ]; then
+		if [ "$nfixed" = 0 ]; then echo "Bu skript qo'ygan tuzatish topilmadi, hech narsa o'zgarmadi."; return 0; fi
+		rewrite revert "$fixed" "1 0"
+		echo "Tuzatish bekor qilindi: ${fixed#"$dir"/}"
+		return 2
+	fi
+
+	if [ "$nfixed" = 1 ]; then echo "Tuzatish allaqachon qo'yilgan, hech narsa qilish shart emas."; return 0; fi
+
+	if [ "$nbuggy" = 0 ]; then
+		if [ "$nreaders" -eq 0 ]; then
+			echo "Bu versiyada AI Chat'ning oqim kodi yo'q, demak xato ham yo'q. Hech narsa o'zgarmadi."
+		else
+			echo "Xatoli kod topilmadi (rasman tuzatilgan yoki kod o'zgargan), hech narsa o'zgarmadi."
+		fi
+		return 0
+	fi
+
+	echo "Xato topildi: ${buggy#"$dir"/}"
+	if [ "$MODE" = check ]; then echo "Tuzatish uchun skriptni --check siz ishga tushiring."; return 3; fi
+
+	# Tuzatishdan oldin butun plagin papkasining zaxirasi olinadi va o'qilishi
+	# tekshiriladi. Zaxira olinmasa, plaginga tegilmaydi.
+	mkdir -p "$BACKUP_DIR" || die "zaxira papkasi yaratilmadi: $BACKUP_DIR"
+	local backup
+	backup="$BACKUP_DIR/ai-plugin-${version:-unknown}-$(date +%Y%m%d-%H%M%S)-$$.tar.gz"
+	tar -czf "$backup" -C "$(dirname "$dir")" "$(basename "$dir")" || die "zaxira olinmadi, plagin o'zgarmadi."
+	tar -tzf "$backup" >/dev/null || die "zaxira o'qilmadi, plagin o'zgarmadi."
+	echo "Zaxira:  $backup"
+
+	rewrite fix "$buggy" "0 1"
+	echo "Tuzatildi."
+	return 2
 }
 
-# --- 4. Buyruqni bajarish ---------------------------------------------------
-if [ "$MODE" = restore ]; then
-	if [ "$NFIXED" = 0 ]; then echo "Bu skript qo'ygan tuzatish topilmadi, hech narsa o'zgarmadi."; exit 0; fi
-	rewrite revert "$FIXED" "1 0"
-	echo "Tuzatish bekor qilindi: ${FIXED#"$PLUGIN_DIR"/}"
-	restart_note
-	exit 0
-fi
+# --- 5. Hammasini bajarish --------------------------------------------------
+RESULT=0
+for dir in "${DIRS[@]}"; do
+	rc=0; process "$dir" || rc=$?
+	[ "$rc" -le "$RESULT" ] || RESULT=$rc
+	echo
+done
 
-if [ "$NFIXED" = 1 ]; then echo "Tuzatish allaqachon qo'yilgan, hech narsa qilish shart emas."; exit 0; fi
-
-if [ "$NBUGGY" = 0 ]; then
-	[ "$NREADERS" -gt 0 ] || die "AI Chat kodi topilmadi, plagin tuzilishi o'zgargan bo'lishi mumkin."
-	echo "Xatoli kod topilmadi (rasman tuzatilgan yoki kod o'zgargan), hech narsa o'zgarmadi."
-	exit 0
-fi
-
-echo "Xato topildi: ${BUGGY#"$PLUGIN_DIR"/}"
-if [ "$MODE" = check ]; then echo "Tuzatish uchun skriptni --check siz ishga tushiring."; exit 3; fi
-
-# Tuzatishdan oldin butun plagin papkasining zaxirasi olinadi va o'qilishi
-# tekshiriladi. Zaxira olinmasa, plaginga tegilmaydi.
-mkdir -p "$BACKUP_DIR"
-BACKUP="$BACKUP_DIR/ai-plugin-${VERSION:-unknown}-$(date +%Y%m%d-%H%M%S).tar.gz"
-tar -czf "$BACKUP" -C "$(dirname "$PLUGIN_DIR")" "$(basename "$PLUGIN_DIR")" || die "zaxira olinmadi, plagin o'zgarmadi."
-tar -tzf "$BACKUP" >/dev/null || die "zaxira o'qilmadi, plagin o'zgarmadi."
-echo "Zaxira:  $BACKUP"
-
-rewrite fix "$BUGGY" "0 1"
-echo "Tuzatildi."
-restart_note
+case "$RESULT" in
+	2) echo "Endi hujjatlarni saqlab, ONLYOFFICE'dan to'liq chiqing (Mac: Cmd+Q) va qayta oching."; exit 0 ;;
+	3) exit 3 ;;
+	*) exit 0 ;;
+esac

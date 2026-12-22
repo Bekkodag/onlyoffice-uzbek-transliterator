@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dist/ ichiga ONLYOFFICE plaginini va (macOS'da) yordamchi dasturni yig'adi.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 mkdir -p dist
 rm -f dist/ovozli-yordamchi.plugin
 ( cd plugin && zip -qr -X ../dist/ovozli-yordamchi.plugin . -x '.*' )

@@ -410,7 +410,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         reply(409, .json(["error": (error as? Failure)?.code ?? "no_input"])); return
                     }
                     // Panel yopilib qolsa ham mikrofon cheksiz ochiq qolmasin.
-                    self.limit = Timer.scheduledTimer(withTimeInterval: maxSeconds + 60, repeats: false) { [weak self] _ in self?.endRecording() }
+                    self.limit = Timer.scheduledTimer(withTimeInterval: maxSeconds + 60, repeats: false) { _ in self.endRecording() }
                 }
                 self.refreshIcon()
                 reply(200, .json(["state": "recording"]))

@@ -65,12 +65,16 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in
-            Linux)   roots="/opt/onlyoffice /usr/share/onlyoffice /usr/lib/onlyoffice" ;;
-            macOS)   roots="/Applications/ONLYOFFICE.app" ;;
-            Windows) roots="/c/Program Files/ONLYOFFICE" ;;
+            Linux)   roots=(/opt/onlyoffice /usr/share/onlyoffice /usr/lib/onlyoffice) ;;
+            macOS)   roots=(/Applications/ONLYOFFICE.app) ;;
+            Windows) roots=("/c/Program Files/ONLYOFFICE") ;;
           esac
-          dir=$(find $roots -type d -name '{9DC93CDB-B576-4F0C-B55E-FCC9C48DD007}' 2>/dev/null | head -1 || true)
-          [ -n "$dir" ] || { echo "AI plagin ilova ichida topilmadi"; find $roots -maxdepth 4 -type d -name 'sdkjs-plugins'; exit 1; }
+          dir=$(find "${roots[@]}" -type d -name '{9DC93CDB-B576-4F0C-B55E-FCC9C48DD007}' 2>/dev/null | head -1 || true)
+          if [ -z "$dir" ]; then
+            echo "AI plagin ilova ichida topilmadi"
+            find "${roots[@]}" -maxdepth 4 -type d -name 'sdkjs-plugins' 2>/dev/null || true
+            exit 1
+          fi
           echo "Topildi: $dir"
           grep -o '"version"[^,]*' "$dir/config.json"
           echo "APP_PLUGIN=$dir" >> "$GITHUB_ENV"
@@ -79,18 +83,24 @@ jobs:
         shell: bash
         continue-on-error: true
         run: |
+          set +e +o pipefail
           case "$RUNNER_OS" in
             Linux)
-              (timeout 40 xvfb-run -a desktopeditors >/tmp/oo.log 2>&1 || true)
-              find ~/.local/share/onlyoffice -maxdepth 4 -type d 2>/dev/null | head -50 ;;
+              timeout 40 xvfb-run -a desktopeditors >/tmp/oo.log 2>&1
+              echo "--- ilova jurnali (oxiri)"; tail -20 /tmp/oo.log
+              dirs=("$HOME/.local/share/onlyoffice" "$HOME/.config/onlyoffice") ;;
             macOS)
-              open -a ONLYOFFICE || true; sleep 40; pkill -f ONLYOFFICE || true
-              find ~/Library/"Application Support"/asc.onlyoffice.ONLYOFFICE -maxdepth 3 -type d 2>/dev/null | head -50 ;;
+              open -a ONLYOFFICE; sleep 40; pkill -f ONLYOFFICE
+              dirs=("$HOME/Library/Application Support/asc.onlyoffice.ONLYOFFICE") ;;
             Windows)
               exe=$(find "/c/Program Files/ONLYOFFICE" -iname 'DesktopEditors.exe' | head -1)
-              ("$exe" >/dev/null 2>&1 &) ; sleep 40; taskkill //F //IM DesktopEditors.exe || true; taskkill //F //IM editors.exe || true
-              find "$(cygpath -u "$LOCALAPPDATA")/ONLYOFFICE" -maxdepth 4 -type d 2>/dev/null | head -50 ;;
+              echo "Ilova: $exe"
+              ("$exe" >/dev/null 2>&1 &); sleep 40
+              taskkill //F //IM DesktopEditors.exe; taskkill //F //IM editors.exe
+              dirs=("$(cygpath -u "$LOCALAPPDATA")/ONLYOFFICE" "$(cygpath -u "$APPDATA")/ONLYOFFICE") ;;
           esac
+          for d in "${dirs[@]}"; do echo "--- $d"; find "$d" -maxdepth 4 -type d 2>/dev/null | head -40; done
+          exit 0
 
       - name: Sinov (bash)
         shell: bash

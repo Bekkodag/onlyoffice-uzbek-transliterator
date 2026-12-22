@@ -63,6 +63,13 @@ done
 
 command -v perl >/dev/null || die "perl topilmadi"
 
+# Windows (Git Bash): C:\... yo'llarini /c/... ko'rinishiga o'tkazamiz,
+# aks holda tar "C:" ni tarmoqdagi kompyuter nomi deb tushunadi.
+if command -v cygpath >/dev/null; then
+	BACKUP_DIR="$(cygpath -u "$BACKUP_DIR")"
+	[ -z "$PLUGIN_DIR" ] || PLUGIN_DIR="$(cygpath -u "$PLUGIN_DIR")"
+fi
+
 # --- 1. Plaginni topish -----------------------------------------------------
 # Faqat foydalanuvchi papkalari qaraladi. Ilova ichidagi (ONLYOFFICE.app,
 # /opt, Program Files) faylga tegmaymiz: macOS'da bu raqamli imzoni buzadi,

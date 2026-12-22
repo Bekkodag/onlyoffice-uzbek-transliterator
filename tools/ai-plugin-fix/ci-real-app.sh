@@ -19,12 +19,12 @@ run() {
 	if [ "$IMPL" = bash ]; then
 		[ "$mode" = fix ] || args+=("--$mode")
 		[ -z "$dir" ] || args+=(--dir "$dir")
-		bash "$HERE/fix-ai-plugin.sh" "${args[@]}"
+		bash "$HERE/fix-ai-plugin.sh" ${args[@]+"${args[@]}"}
 	else
 		[ "$mode" = check ] && args+=(-Check)
 		[ "$mode" = restore ] && args+=(-Restore)
 		[ -z "$dir" ] || args+=(-Dir "$(win "$dir")")
-		"$IMPL" -NoProfile -ExecutionPolicy Bypass -File "$(win "$HERE/fix-ai-plugin.ps1")" "${args[@]}"
+		"$IMPL" -NoProfile -ExecutionPolicy Bypass -File "$(win "$HERE/fix-ai-plugin.ps1")" ${args[@]+"${args[@]}"}
 	fi
 }
 
